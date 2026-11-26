@@ -58,8 +58,10 @@ the same key, `app/ironlog-sideload.jks`).
   and you get a PR card with an estimate of how you compare with people your age. The
   estimate comes from published lifting standards, using your age, sex and bodyweight.
 - **Progress**: lifetime sessions, this month, week streak and total lifted, plus a year
-  chart with a square for every day — brighter the more you trained, red for a day you
-  planned to train and didn't, and arrows back through earlier years. Workouts you add
+  chart with a square for every day — green for a day you trained, red for a day you
+  planned to train and didn't, the days of the week down the side, and arrows back
+  through earlier years. Tap the ⛶ button for the full-screen year, big enough to swipe
+  across. Workouts you add
   on the side (abs, forearms) can be left off it with one switch in the workout editor.
   There's also a 10-week activity chart. Every exercise gets a graph over 1W / 1M / 3M / 6M / 1Y / ALL
   for heaviest set, estimated 1RM, volume or reps. Touch the graph to read any point.

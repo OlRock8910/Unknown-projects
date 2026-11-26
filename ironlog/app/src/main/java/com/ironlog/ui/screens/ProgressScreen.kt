@@ -2,7 +2,6 @@ package com.ironlog.ui.screens
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -74,6 +73,8 @@ import com.ironlog.ui.components.Sparkline
 import com.ironlog.ui.components.VSpace
 import com.ironlog.ui.components.pressable
 import com.ironlog.ui.components.YearGrid
+import com.ironlog.ui.components.gridRed
+import com.ironlog.ui.components.gridGreen
 import com.ironlog.ui.theme.LocalPalette
 import com.ironlog.ui.theme.Type
 import java.time.LocalDate
@@ -197,6 +198,8 @@ private fun YearCard(app: AppState, data: AppData, today: LocalDate) {
             YearArrow(IronIcons.Back, i < years.lastIndex) { picked = years[i + 1] }
             Spacer(Modifier.width(4.dp))
             YearArrow(IronIcons.ChevronRight, i > 0) { picked = years[i - 1] }
+            Spacer(Modifier.width(4.dp))
+            YearArrow(IronIcons.Expand, true) { app.push(Screen.YearChart(year)) }
         }
         VSpace(6.dp)
         Text(
@@ -204,7 +207,7 @@ private fun YearCard(app: AppState, data: AppData, today: LocalDate) {
             style = Type.title, color = p.text,
         )
         VSpace(14.dp)
-        YearGrid(year, y.byDay, y.missed, today, Modifier.fillMaxWidth().height(74.dp)) { day, n ->
+        YearGrid(year, y.byDay, y.missed, today, Modifier.fillMaxWidth().height(96.dp)) { day, n ->
             app.showToast(
                 day.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK)) + when {
                     n > 0 -> " — $n workout${if (n == 1) "" else "s"}"
@@ -215,32 +218,26 @@ private fun YearCard(app: AppState, data: AppData, today: LocalDate) {
         }
         VSpace(10.dp)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            LegendKey(p.accent, "Trained")
+            LegendKey(gridGreen(p.isDark), "Trained")
             Spacer(Modifier.width(12.dp))
-            LegendKey(if (p.mono) p.field else p.danger.copy(alpha = 0.5f), "Missed", outline = p.mono)
+            LegendKey(gridRed(p.isDark).copy(alpha = 0.75f), "Missed")
             Spacer(Modifier.weight(1f))
             Text("${y.daysTrained} days", style = Type.label, color = p.textMuted)
         }
         VSpace(14.dp)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             SmallStat(formatNumber((y.perWeek * 10).roundToInt() / 10.0), "Per week", Modifier.weight(1f))
-            SmallStat("${y.bestWeekStreak}", "Best week streak", Modifier.weight(1f))
+            SmallStat("${y.bestWeekStreak}", "Best streak", Modifier.weight(1f))
             SmallStat(formatVolume(y.volumeKg, data.settings.unit), "Lifted", Modifier.weight(1f))
         }
     }
 }
 
 @Composable
-private fun LegendKey(colour: Color, label: String, outline: Boolean = false) {
+private fun LegendKey(colour: Color, label: String) {
     val p = LocalPalette.current
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier
-                .size(9.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(colour)
-                .then(if (outline) Modifier.border(1.dp, p.accent.copy(alpha = 0.45f), RoundedCornerShape(2.dp)) else Modifier),
-        )
+        Box(Modifier.size(9.dp).clip(RoundedCornerShape(2.dp)).background(colour))
         Spacer(Modifier.width(5.dp))
         Text(label, style = Type.label, color = p.textFaint)
     }
@@ -264,7 +261,7 @@ private fun SmallStat(value: String, label: String, modifier: Modifier) {
     Column(modifier.clip(RoundedCornerShape(16.dp)).background(p.field).padding(vertical = 12.dp, horizontal = 10.dp)) {
         Text(value, style = Type.headline, color = p.text, maxLines = 1)
         VSpace(2.dp)
-        Text(label.uppercase(), style = Type.label, color = p.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label.uppercase(), style = Type.label, color = p.textMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 

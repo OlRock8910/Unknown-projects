@@ -58,6 +58,7 @@ sealed interface Screen {
     data class Picker(val targetWorkoutId: String?) : Screen
     data class Logger(val workoutId: String?, val exerciseId: String, val sessionId: String? = null) : Screen
     data class ExerciseStats(val exerciseId: String) : Screen
+    data class YearChart(val year: Int) : Screen
     data class SessionView(val sessionId: String) : Screen
     data class NoteEdit(val noteId: String?) : Screen
     data object Settings : Screen

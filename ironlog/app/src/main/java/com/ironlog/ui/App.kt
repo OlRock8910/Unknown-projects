@@ -64,6 +64,7 @@ import com.ironlog.ui.screens.SessionScreen
 import com.ironlog.ui.screens.SettingsScreen
 import com.ironlog.ui.screens.WorkoutEditScreen
 import com.ironlog.ui.screens.WorkoutScreen
+import com.ironlog.ui.screens.YearChartScreen
 import com.ironlog.ui.theme.IronTheme
 import com.ironlog.ui.theme.LocalPalette
 import com.ironlog.ui.theme.Type
@@ -142,6 +143,7 @@ private fun ScreenContent(app: AppState, screen: Screen) {
         is Screen.Picker -> ExercisePickerScreen(app, screen.targetWorkoutId)
         is Screen.Logger -> LoggerScreen(app, screen.workoutId, screen.exerciseId, screen.sessionId)
         is Screen.ExerciseStats -> ExerciseStatsScreen(app, screen.exerciseId)
+        is Screen.YearChart -> YearChartScreen(app, screen.year)
         is Screen.SessionView -> SessionScreen(app, screen.sessionId)
         is Screen.NoteEdit -> NoteEditScreen(app, screen.noteId)
         Screen.Settings -> SettingsScreen(app)

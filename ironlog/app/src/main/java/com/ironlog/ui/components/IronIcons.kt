@@ -99,5 +99,6 @@ object IronIcons {
     val Sparkle = icon("sparkle", "M12 3 L13.8 10.2 L21 12 L13.8 13.8 L12 21 L10.2 13.8 L3 12 L10.2 10.2 Z")
     val Target = icon("target", circle(12f, 12f, 8.5f), circle(12f, 12f, 4.5f), "M12 11.9 V12.1", width = 2.1f)
     val Repeat = icon("repeat", "M17 3.5 L20.5 7 L17 10.5", "M3.5 12 V10 A3 3 0 0 1 6.5 7 H20.5", "M7 20.5 L3.5 17 L7 13.5", "M20.5 12 V14 A3 3 0 0 1 17.5 17 H3.5")
+    val Expand = icon("expand", "M9.5 4.5 H4.5 V9.5", "M14.5 4.5 H19.5 V9.5", "M9.5 19.5 H4.5 V14.5", "M14.5 19.5 H19.5 V14.5", width = 2.2f)
     val Layers = icon("layers", "M12 3.5 L21 8.5 L12 13.5 L3 8.5 Z", "M3 12.5 L12 17.5 L21 12.5", "M3 16.5 L12 21.5 L21 16.5")
 }
