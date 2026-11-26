@@ -207,14 +207,8 @@ private fun YearCard(app: AppState, data: AppData, today: LocalDate) {
             style = Type.title, color = p.text,
         )
         VSpace(14.dp)
-        YearGrid(year, y.byDay, y.missed, today, Modifier.fillMaxWidth().height(96.dp)) { day, n ->
-            app.showToast(
-                day.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK)) + when {
-                    n > 0 -> " — $n workout${if (n == 1) "" else "s"}"
-                    day in y.missed -> " — missed"
-                    else -> " — rest day"
-                },
-            )
+        YearGrid(year, y.byDay, y.missed, today, Modifier.fillMaxWidth().height(96.dp)) { day, _ ->
+            openGridDay(app, day, day in y.missed)
         }
         VSpace(10.dp)
         Row(verticalAlignment = Alignment.CenterVertically) {

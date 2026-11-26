@@ -268,26 +268,29 @@ fun AppData.trainedYears(today: LocalDate): List<Int> =
     (datedSessions().mapNotNull { it.localDate?.year } + today.year).distinct().sortedDescending()
 
 fun AppData.yearSummary(year: Int, today: LocalDate): YearSummary {
-    // Workouts kept off the chart (abs, forearms…) count for neither a green day nor a red one.
+    // Workouts kept off the chart (abs, forearms…) don't colour a day and aren't counted,
+    // but what you lifted in them still is: weight on the bar is weight on the bar.
     val counted = workouts.filter { it.inYearGrid }
     val ids = counted.map { it.id }.toSet()
     val worked = datedSessions().filter { s -> s.entries.any { e -> e.sets.any { it.reps > 0 } } }
-    val mine = worked.filter { it.localDate!!.year == year && (it.workoutId == null || it.workoutId in ids) }
+    val thisYear = worked.filter { it.localDate!!.year == year }
+    val mine = thisYear.filter { it.workoutId == null || it.workoutId in ids }
     val byDay = mine.groupingBy { it.localDate!! }.eachCount()
-    // Averaged from the first session ever (so a year you joined half-way through doesn't
-    // read as a lazy one) to today, or to the end of the year once it's over.
-    val first = worked.firstOrNull()?.localDate
-    val from = maxOf(LocalDate.of(year, 1, 1), first ?: LocalDate.of(year, 1, 1))
+    // Missed days only start once you're actually running the programme — the first session
+    // of a workout that's on the chart. A one-off logged months earlier doesn't start it.
+    val begun = worked.firstOrNull { it.workoutId in ids }?.localDate
+    val from = maxOf(LocalDate.of(year, 1, 1), begun ?: LocalDate.of(year, 1, 1))
     val to = minOf(LocalDate.of(year, 12, 31), today)
-    val weeks = if (first == null || to.isBefore(from)) 0.0 else (ChronoUnit.DAYS.between(from, to) + 1) / 7.0
-    // A day is missed when a workout was planned for that weekday and nothing was logged.
-    // Only from the first session on: before that there was nothing to miss.
+    val weeks = if (begun == null || to.isBefore(from)) 0.0 else (ChronoUnit.DAYS.between(from, to) + 1) / 7.0
+    // A day is missed when a workout was planned for that weekday and you logged nothing at
+    // all — abs or forearms on their own still count as having turned up.
     val planned = counted.flatMap { it.days }.toSet()
+    val anyDay = thisYear.mapNotNull { it.localDate }.toSet()
     val missed = HashSet<LocalDate>()
-    if (first != null) {
-        var d = maxOf(from, first)
+    if (begun != null) {
+        var d = from
         while (!d.isAfter(to)) {
-            if (d.dayOfWeek.value in planned && d !in byDay) missed += d
+            if (d.dayOfWeek.value in planned && d !in anyDay) missed += d
             d = d.plusDays(1)
         }
     }
@@ -307,7 +310,7 @@ fun AppData.yearSummary(year: Int, today: LocalDate): YearSummary {
         sessions = mine.size,
         daysTrained = byDay.size,
         perWeek = if (weeks >= 0.5) mine.size / weeks else 0.0,
-        volumeKg = mine.sumOf { s -> s.entries.sumOf { e -> e.sets.filter { it.reps > 0 }.sumOf { it.weightKg * it.reps } } },
+        volumeKg = thisYear.sumOf { s -> s.entries.sumOf { e -> e.sets.filter { it.reps > 0 }.sumOf { it.weightKg * it.reps } } },
         bestWeekStreak = best,
     )
 }

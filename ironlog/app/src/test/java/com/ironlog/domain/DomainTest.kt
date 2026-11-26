@@ -435,9 +435,11 @@ class YearGridTest {
         ),
     )
 
-    @Test fun excludedWorkoutsDontColourTheGrid() {
+    @Test fun excludedWorkoutsDontColourTheGridButStillCountAsLifted() {
         val y = data.yearSummary(2026, today)
         assertEquals(1, y.sessions)
+        // 40kg x 8 in each of the four sessions, abs included: lifting is lifting.
+        assertEquals(4 * 320.0, y.volumeKg + data.yearSummary(2025, today).volumeKg, 0.001)
         assertEquals(1, y.byDay[LocalDate.of(2026, 11, 23)])
         // Wednesday had only abs, which is off the chart, so it stays blank, not green.
         assertNull(y.byDay[LocalDate.of(2026, 11, 25)])
@@ -450,14 +452,30 @@ class YearGridTest {
         assertTrue(LocalDate.of(2026, 11, 26) in y.missed) // today is a Thursday push day
         assertFalse(LocalDate.of(2026, 11, 23) in y.missed) // trained
         assertFalse(LocalDate.of(2026, 11, 24) in y.missed) // nothing planned on Tuesday
+        // Wednesday had abs only. It isn't green, but turning up isn't missing either.
+        assertFalse(LocalDate.of(2026, 11, 25) in y.missed)
         assertTrue(y.missed.all { !it.isAfter(today) }) // the rest of the year isn't missed yet
+    }
+
+    @Test fun missedDaysStartAtTheProgrammeNotAtAStrayOldSession() {
+        // A one-off logged long before the programme started shouldn't paint months red.
+        // (Only this year's sessions here, so the programme starts in November.)
+        val withStray = data.copy(sessions = listOf(
+            session("old", "2026-01-05", null),
+            session("a", "2026-11-23", "w_push"),
+            session("c", "2026-11-25", "w_abs"),
+        ))
+        val y = withStray.yearSummary(2026, today)
+        assertFalse(LocalDate.of(2026, 1, 8) in y.missed) // a Thursday weeks before the first workout
+        assertTrue(y.missed.none { it.isBefore(LocalDate.of(2026, 11, 23)) })
+        assertEquals(2, y.sessions) // the stray still counts as a day you trained
     }
 
     @Test fun eachYearStandsAlone() {
         assertEquals(listOf(2026, 2025), data.trainedYears(today))
         assertEquals(1, data.yearSummary(2025, today).sessions)
         assertEquals(320.0, data.yearSummary(2025, today).volumeKg, 0.001)
-        // Nothing before the first ever session counts as missed.
+        // Nothing before the programme started counts as missed.
         assertTrue(data.yearSummary(2025, today).missed.none { it.isBefore(LocalDate.of(2025, 6, 2)) })
     }
 

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -95,15 +96,7 @@ fun YearChartScreen(app: AppState, startYear: Int) {
                             Modifier.width((53 * CELL).dp).height((CELL * 7 + 14).dp),
                             cell = CELL.dp,
                             dayLabels = false,
-                        ) { day, n ->
-                            app.showToast(
-                                day.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK)) + when {
-                                    n > 0 -> " — $n workout${if (n == 1) "" else "s"}"
-                                    day in y.missed -> " — missed"
-                                    else -> " — rest day"
-                                },
-                            )
-                        }
+                        ) { day, _ -> openGridDay(app, day, day in y.missed) }
                     }
                 }
                 VSpace(12.dp)
@@ -144,6 +137,54 @@ private fun Tally(colour: Color, value: String, label: String, modifier: Modifie
         Column(Modifier.weight(1f)) {
             Text(value, style = Type.headline, color = p.text, maxLines = 1)
             Text(label.uppercase(), style = Type.label, color = p.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/**
+ * Tapping a square goes to that day: straight into the session, or a list to pick from
+ * when you trained more than once. A blank day just says what it was.
+ */
+fun openGridDay(app: AppState, day: java.time.LocalDate, missed: Boolean) {
+    val list = app.current.sessions
+        .filter { it.date == day.toString() && it.entries.isNotEmpty() }
+        .sortedBy { it.startedAt }
+    when {
+        list.size == 1 -> app.push(com.ironlog.ui.Screen.SessionView(list.first().id))
+        list.isNotEmpty() -> app.sheet { DaySheet(app, day, list) }
+        else -> app.showToast(
+            day.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK)) +
+                if (missed) " — missed" else " — rest day",
+        )
+    }
+}
+
+@Composable
+private fun DaySheet(app: AppState, day: java.time.LocalDate, sessions: List<com.ironlog.domain.Session>) {
+    val p = LocalPalette.current
+    val data by app.data.collectAsState()
+    Text(day.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.UK)), style = Type.title, color = p.text)
+    VSpace(4.dp)
+    Text("${sessions.size} workouts that day", style = Type.bodySmall, color = p.textMuted)
+    VSpace(14.dp)
+    sessions.forEach { s ->
+        val sets = s.entries.sumOf { e -> e.sets.count { it.reps > 0 } }
+        val volume = s.entries.sumOf { e -> e.sets.sumOf { it.weightKg * it.reps } }
+        GlassCard(
+            Modifier.fillMaxWidth().padding(bottom = 8.dp),
+            onClick = { app.closeOverlay(); app.push(com.ironlog.ui.Screen.SessionView(s.id)) },
+            padding = PaddingValues(14.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("${s.workoutName} ${s.workoutEmoji}".trim(), style = Type.headline, color = p.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        "${s.entries.size} exercises · $sets sets · " + formatVolume(volume, data.settings.unit),
+                        style = Type.bodySmall, color = p.textMuted,
+                    )
+                }
+                Icon(IronIcons.ChevronRight, null, tint = p.textFaint, modifier = Modifier.size(20.dp))
+            }
         }
     }
 }
