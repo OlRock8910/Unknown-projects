@@ -86,6 +86,9 @@ data class Workout(
     val exerciseIds: List<String> = emptyList(),
     /** Index into the accent palette. */
     val color: Int = 0,
+    /** Whether this workout colours the year chart. Off for extras like abs or forearms,
+     *  so skipping one doesn't mark the day missed. */
+    val inYearGrid: Boolean = true,
 )
 
 @Serializable
@@ -99,6 +102,8 @@ data class SetEntry(
      *  [reps] still holds one number for records and graphs (see [withSides]). */
     val left: Int? = null,
     val right: Int? = null,
+    /** Ticked off in the gym. Just a marker — the set is still yours to edit. */
+    val done: Boolean = false,
 ) {
     val perSide: Boolean get() = left != null && right != null
 }

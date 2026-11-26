@@ -254,3 +254,83 @@ fun Sparkline(values: List<Double>, color: Color, modifier: Modifier = Modifier)
         drawCircle(color, 3.dp.toPx(), pts.last())
     }
 }
+
+private val MONTH_INITIALS = listOf("J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D")
+
+/**
+ * A year of training as one square per day: seven rows (Mon at the top), one column a
+ * week, brighter the more you did that day. Tap a square to read the day.
+ */
+@OptIn(ExperimentalTextApi::class)
+@Composable
+fun YearGrid(
+    year: Int,
+    byDay: Map<LocalDate, Int>,
+    missed: Set<LocalDate>,
+    today: LocalDate,
+    modifier: Modifier = Modifier,
+    onPick: (LocalDate, Int) -> Unit = { _, _ -> },
+) {
+    val p = LocalPalette.current
+    val measurer = rememberTextMeasurer()
+    val jan = LocalDate.of(year, 1, 1)
+    val dec = LocalDate.of(year, 12, 31)
+    // The grid starts on the Monday of the week January 1st falls in, so every column is a week.
+    val gridStart = jan.minusDays((jan.dayOfWeek.value - 1).toLong())
+    val weeks = (ChronoUnit.DAYS.between(gridStart, dec) / 7 + 1).toInt()
+    val labelStyle = TextStyle(fontSize = 9.sp, fontWeight = FontWeight.Bold, color = p.textFaint)
+    val accent = p.accent
+    val empty = p.field
+    val future = p.field.copy(alpha = 0.45f)
+    // Red for a day you planned to train and didn't. One-colour mode has no second colour
+    // to spare, so a missed day is an outline there instead.
+    val missedFill = if (p.mono) null else p.danger.copy(alpha = 0.5f)
+    Canvas(
+        modifier.pointerInput(year, byDay) {
+            awaitEachGesture {
+                val down = awaitFirstDown()
+                val top = 14.dp.toPx()
+                val cell = size.width.toFloat() / weeks
+                val col = (down.position.x / cell).toInt().coerceIn(0, weeks - 1)
+                val row = ((down.position.y - top) / ((size.height - top) / 7)).toInt().coerceIn(0, 6)
+                val day = gridStart.plusDays((col * 7 + row).toLong())
+                if (day.year == year && !day.isAfter(today)) onPick(day, byDay[day] ?: 0)
+                down.consume()
+            }
+        },
+    ) {
+        val top = 14.dp.toPx()
+        val cell = size.width / weeks
+        val rowH = (size.height - top) / 7
+        val side = minOf(cell, rowH) - 1.2.dp.toPx()
+        val r = CornerRadius(1.6.dp.toPx())
+        var month = -1
+        for (col in 0 until weeks) {
+            for (row in 0 until 7) {
+                val day = gridStart.plusDays((col * 7 + row).toLong())
+                if (day.year != year) continue
+                if (day.monthValue - 1 != month && day.dayOfMonth <= 7 && row == 0) {
+                    month = day.monthValue - 1
+                    val t = measurer.measure(MONTH_INITIALS[month], labelStyle)
+                    drawText(t, topLeft = Offset(col * cell, 0f))
+                }
+                val n = byDay[day] ?: 0
+                val at = Offset(col * cell, top + row * rowH)
+                val box = Size(side, side)
+                if (n == 0 && day in missed && missedFill == null) {
+                    drawRoundRect(accent.copy(alpha = 0.3f), at, box, r, style = Stroke(1.dp.toPx()))
+                    continue
+                }
+                val colour = when {
+                    n >= 3 -> accent
+                    n == 2 -> accent.copy(alpha = 0.78f)
+                    n == 1 -> accent.copy(alpha = 0.5f)
+                    day in missed -> missedFill ?: empty
+                    day.isAfter(today) -> future
+                    else -> empty
+                }
+                drawRoundRect(colour, at, box, r)
+            }
+        }
+    }
+}

@@ -3,6 +3,9 @@ package com.ironlog.ui.screens
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +36,7 @@ import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -78,6 +82,7 @@ import com.ironlog.ui.components.Stepper
 import com.ironlog.ui.components.TopBar
 import com.ironlog.ui.components.VSpace
 import com.ironlog.ui.components.glass
+import com.ironlog.ui.components.glow
 import com.ironlog.ui.components.pressable
 import com.ironlog.ui.theme.LocalPalette
 import com.ironlog.ui.theme.Type
@@ -85,12 +90,12 @@ import com.ironlog.ui.platform.SystemBackHandler
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** Sets as flat [weight, reps, note, left, right] groups (-1 = no side), which a saved-state Bundle can hold. */
+/** Sets as flat [weight, reps, note, left, right, done] groups (-1 = no side), which a saved-state Bundle can hold. */
 private val SetListSaver = listSaver<SnapshotStateList<SetEntry>, Any>(
-    save = { list -> list.flatMap { listOf(it.weightKg, it.reps, it.note ?: "", it.left ?: -1, it.right ?: -1) } },
+    save = { list -> list.flatMap { listOf(it.weightKg, it.reps, it.note ?: "", it.left ?: -1, it.right ?: -1, it.done) } },
     restore = { flat ->
-        flat.chunked(5).map { (w, r, n, l, rr) ->
-            SetEntry(w as Double, r as Int, (n as String).ifEmpty { null }, (l as Int).takeIf { it >= 0 }, (rr as Int).takeIf { it >= 0 })
+        flat.chunked(6).map { (w, r, n, l, rr, d) ->
+            SetEntry(w as Double, r as Int, (n as String).ifEmpty { null }, (l as Int).takeIf { it >= 0 }, (rr as Int).takeIf { it >= 0 }, d as Boolean)
         }.toMutableStateList()
     },
 )
@@ -119,7 +124,8 @@ fun LoggerScreen(app: AppState, workoutId: String?, exerciseId: String, sessionI
     val perSide = data.isPerSide(info)
     // Saveable, so the sets you've adjusted survive opening the graph or rotating the phone.
     val rows = rememberSaveable(saver = SetListSaver) {
-        (existing ?: hist.lastSets()?.filter { it.reps > 0 }?.takeIf { it.isNotEmpty() }
+        // Last time's sets come back as a starting point, but never already ticked off.
+        (existing ?: hist.lastSets()?.filter { it.reps > 0 }?.map { it.copy(done = false) }?.takeIf { it.isNotEmpty() }
             ?: List(3) { SetEntry(startingWeightKg(info.equipment, unit), 10) }).map { it.asPerSide(perSide) }.toMutableStateList()
     }
     // What was on screen when it opened; anything different counts as unsaved.
@@ -201,10 +207,11 @@ fun LoggerScreen(app: AppState, workoutId: String?, exerciseId: String, sessionI
                 }
                 VSpace(16.dp)
                 Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("SET", style = Type.label, color = p.textFaint, modifier = Modifier.width(36.dp))
+                    Text("SET", style = Type.label, color = p.textFaint, modifier = Modifier.width(32.dp))
                     Text(if (bodyweight) "ADDED ${unit.label.uppercase()}" else "WEIGHT ${unit.label.uppercase()}", style = Type.label, color = p.textFaint, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
                     Text(if (perSide) "REPS L / R" else "REPS", style = Type.label, color = p.textFaint, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
-                    Text("NOTE", style = Type.label, color = p.textFaint, modifier = Modifier.width(44.dp), textAlign = TextAlign.Center)
+                    Text("NOTE", style = Type.label, color = p.textFaint, modifier = Modifier.width(34.dp), textAlign = TextAlign.Center)
+                    Text("DONE", style = Type.label, color = p.textFaint, modifier = Modifier.width(34.dp), textAlign = TextAlign.Center)
                 }
                 VSpace(8.dp)
             }
@@ -213,6 +220,8 @@ fun LoggerScreen(app: AppState, workoutId: String?, exerciseId: String, sessionI
                     index = i,
                     weight = weightText(set.weightKg),
                     hasNote = !set.note.isNullOrBlank(),
+                    done = set.done,
+                    onDone = { if (i < rows.size) rows[i] = rows[i].copy(done = !rows[i].done) },
                     onWeightMinus = { rows[i] = rows[i].copy(weightKg = stepWeight(rows[i].weightKg, step, unit, up = false)) },
                     onWeightPlus = { rows[i] = rows[i].copy(weightKg = stepWeight(rows[i].weightKg, step, unit, up = true)) },
                     onWeightClick = {
@@ -244,7 +253,7 @@ fun LoggerScreen(app: AppState, workoutId: String?, exerciseId: String, sessionI
                                                     side(isLeft) { v.toInt() }
                                                 }
                                             },
-                                            Modifier.weight(1f), dim = n == 0,
+                                            Modifier.weight(1f), dim = n == 0, buttonSize = 29.dp,
                                         )
                                     }
                                 }
@@ -259,7 +268,7 @@ fun LoggerScreen(app: AppState, workoutId: String?, exerciseId: String, sessionI
                                         if (i < rows.size) rows[i] = rows[i].copy(reps = v.toInt().coerceIn(0, 999))
                                     }
                                 },
-                                mod, dim = set.reps == 0,
+                                mod, dim = set.reps == 0, buttonSize = 31.dp,
                             )
                         }
                     },
@@ -294,7 +303,7 @@ fun LoggerScreen(app: AppState, workoutId: String?, exerciseId: String, sessionI
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     GlassButton("Add set", {
                         val lastRow = rows.lastOrNull()
-                        rows.add(lastRow?.copy(note = null) ?: SetEntry(startingWeightKg(info.equipment, unit), 10).asPerSide(perSide))
+                        rows.add(lastRow?.copy(note = null, done = false) ?: SetEntry(startingWeightKg(info.equipment, unit), 10).asPerSide(perSide))
                     }, Modifier.weight(1f), icon = IronIcons.Plus, style = ButtonStyle.SECONDARY, height = 50.dp)
                     GlassButton("Remove set", { if (rows.size > 1) rows.removeAt(rows.lastIndex) }, Modifier.weight(1f), icon = IronIcons.Minus, style = ButtonStyle.SECONDARY, height = 50.dp, enabled = rows.size > 1)
                 }
@@ -350,6 +359,8 @@ private fun SetRow(
     index: Int,
     weight: String,
     hasNote: Boolean,
+    done: Boolean,
+    onDone: () -> Unit,
     onWeightMinus: () -> Unit,
     onWeightPlus: () -> Unit,
     onWeightClick: () -> Unit,
@@ -367,15 +378,36 @@ private fun SetRow(
             .padding(horizontal = 6.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(30.dp).clip(CircleShape).background(p.accent.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(28.dp).clip(CircleShape).background(p.accent.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
             Text("${index + 1}", style = Type.label, color = p.accent)
         }
-        Spacer(Modifier.width(6.dp))
-        Stepper(weight, onWeightMinus, onWeightPlus, onWeightClick, Modifier.weight(1f))
+        Spacer(Modifier.width(4.dp))
+        Stepper(weight, onWeightMinus, onWeightPlus, onWeightClick, Modifier.weight(1f), buttonSize = 31.dp)
         Spacer(Modifier.width(4.dp))
         reps(Modifier.weight(1f))
-        Box(Modifier.size(44.dp).pressable(onNote, scaleDown = 0.85f, haptic = true), contentAlignment = Alignment.Center) {
-            if (hasNote) NoteBadge(p.note) else Icon(IronIcons.NoteLines, "Add note", tint = p.textFaint, modifier = Modifier.size(22.dp))
+        Box(Modifier.size(34.dp).pressable(onNote, scaleDown = 0.85f, haptic = true), contentAlignment = Alignment.Center) {
+            if (hasNote) NoteBadge(p.note, size = 19.dp) else Icon(IronIcons.NoteLines, "Add note", tint = p.textFaint, modifier = Modifier.size(20.dp))
+        }
+        DoneTick(done, onDone)
+    }
+}
+
+/** Grey ring until you tap it, then a green tick. It only marks the set — nothing locks. */
+@Composable
+private fun DoneTick(done: Boolean, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    val colour by animateColorAsState(if (done) p.success else p.textFaint.copy(alpha = 0.5f), tween(180), label = "tick")
+    Box(Modifier.size(34.dp).pressable(onClick, scaleDown = 0.84f, haptic = true), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .size(25.dp)
+                .then(if (done) Modifier.glow(p.success, spread = 0.8f, alpha = 0.3f) else Modifier)
+                .clip(CircleShape)
+                .background(if (done) p.success.copy(alpha = 0.18f) else Color.Transparent)
+                .border(2.dp, colour, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(IronIcons.Check, if (done) "Done" else "Mark as done", tint = colour, modifier = Modifier.size(15.dp))
         }
     }
 }

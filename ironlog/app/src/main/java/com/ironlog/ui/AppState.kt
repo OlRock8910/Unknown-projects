@@ -77,6 +77,7 @@ data class WorkoutDraft(
     val days: Set<Int> = emptySet(),
     val exerciseIds: List<String> = emptyList(),
     val color: Int = 0,
+    val inYearGrid: Boolean = true,
 )
 
 sealed interface Overlay {
@@ -244,7 +245,7 @@ class AppState(
     fun startWorkoutEditor(workoutId: String?) {
         val w = current.workout(workoutId)
         draft = if (w != null) {
-            WorkoutDraft(w.id, w.name, w.emoji, w.days.toSet(), w.exerciseIds, w.color)
+            WorkoutDraft(w.id, w.name, w.emoji, w.days.toSet(), w.exerciseIds, w.color, w.inYearGrid)
         } else {
             WorkoutDraft(null, color = current.workouts.size)
         }
@@ -260,7 +261,7 @@ class AppState(
             return false
         }
         val id = d.id ?: newId()
-        val w = Workout(id, name, d.emoji.trim(), d.days.sorted(), d.exerciseIds.distinct(), d.color)
+        val w = Workout(id, name, d.emoji.trim(), d.days.sorted(), d.exerciseIds.distinct(), d.color, d.inYearGrid)
         store.update { data ->
             val exists = data.workouts.any { it.id == id }
             data.copy(workouts = if (exists) data.workouts.map { if (it.id == id) w else it } else data.workouts + w)

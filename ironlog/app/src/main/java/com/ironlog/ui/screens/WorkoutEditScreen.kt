@@ -47,6 +47,7 @@ import com.ironlog.ui.components.CircleIconButton
 import com.ironlog.ui.components.GlassButton
 import com.ironlog.ui.components.GlassCard
 import com.ironlog.ui.components.GlassTextField
+import com.ironlog.ui.components.GlassSwitch
 import com.ironlog.ui.components.IronIcons
 import com.ironlog.ui.components.Page
 import com.ironlog.ui.components.PillShape
@@ -163,6 +164,19 @@ fun WorkoutEditScreen(app: AppState) {
                         )
                     }
                 }
+                }
+                VSpace(20.dp)
+                Row(
+                    Modifier.fillMaxWidth().pressable({ app.draft = app.draft.copy(inYearGrid = !d.inYearGrid) }, haptic = true)
+                        .glass(p, RoundedCornerShape(20.dp)).padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Count on the year chart", style = Type.body.copy(fontWeight = FontWeight.Bold), color = p.text)
+                        Text("Turn off for extras like abs or forearms, so skipping one isn't a missed day", style = Type.bodySmall, color = p.textMuted)
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    GlassSwitch(d.inYearGrid, { app.draft = app.draft.copy(inYearGrid = it) })
                 }
                 VSpace(24.dp)
                 SectionLabel("Exercises") { Text("${d.exerciseIds.size}", style = Type.label, color = p.textFaint) }

@@ -2,7 +2,9 @@ package com.ironlog.ui.screens
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -44,6 +46,7 @@ import com.ironlog.domain.changeSinceLastMonth
 import com.ironlog.domain.defaultMetric
 import com.ironlog.domain.exercise
 import com.ironlog.domain.formatCompact
+import com.ironlog.domain.formatNumber
 import com.ironlog.domain.formatSet
 import com.ironlog.domain.formatVolume
 import com.ironlog.domain.history
@@ -53,6 +56,8 @@ import com.ironlog.domain.overview
 import com.ironlog.domain.records
 import com.ironlog.domain.series
 import com.ironlog.domain.timesDone
+import com.ironlog.domain.yearSummary
+import com.ironlog.domain.trainedYears
 import com.ironlog.domain.ExerciseLibrary
 import com.ironlog.ui.AppState
 import com.ironlog.ui.Screen
@@ -67,6 +72,8 @@ import com.ironlog.ui.components.SectionLabel
 import com.ironlog.ui.components.Segmented
 import com.ironlog.ui.components.Sparkline
 import com.ironlog.ui.components.VSpace
+import com.ironlog.ui.components.pressable
+import com.ironlog.ui.components.YearGrid
 import com.ironlog.ui.theme.LocalPalette
 import com.ironlog.ui.theme.Type
 import java.time.LocalDate
@@ -107,6 +114,8 @@ fun ProgressScreen(app: AppState) {
                 BigStat(IronIcons.Flame, p.flame, "${ov.weekStreak}", "Week streak", Modifier.weight(1f))
                 BigStat(IronIcons.Barbell, p.accent, formatVolume(ov.totalVolumeKg, unit), "Total lifted", Modifier.weight(1f))
             }
+            VSpace(14.dp)
+            YearCard(app, data, today)
             VSpace(14.dp)
             WeeksCard(data, today)
             VSpace(20.dp)
@@ -166,6 +175,96 @@ private fun BigStat(icon: ImageVector, color: Color, value: String, label: Strin
         }
         VSpace(10.dp)
         Text(value, style = Type.number, color = p.text, maxLines = 1)
+    }
+}
+
+/**
+ * The year at a glance: one square a day, like a calendar of everything you've done.
+ * Older years are still there — the arrows walk back through them.
+ */
+@Composable
+private fun YearCard(app: AppState, data: AppData, today: LocalDate) {
+    val p = LocalPalette.current
+    val years = remember(data, today) { data.trainedYears(today) }
+    var picked by rememberSaveable { mutableIntStateOf(today.year) }
+    val year = if (picked in years) picked else years.first()
+    val y = remember(data, year, today) { data.yearSummary(year, today) }
+    val i = years.indexOf(year)
+    GlassCard(Modifier.fillMaxWidth(), padding = PaddingValues(18.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("$year", style = Type.label, color = p.textMuted, modifier = Modifier.weight(1f))
+            // Older years are further down the list, so "back" is the next index.
+            YearArrow(IronIcons.Back, i < years.lastIndex) { picked = years[i + 1] }
+            Spacer(Modifier.width(4.dp))
+            YearArrow(IronIcons.ChevronRight, i > 0) { picked = years[i - 1] }
+        }
+        VSpace(6.dp)
+        Text(
+            "${y.sessions} workout${if (y.sessions == 1) "" else "s"}" + if (year == today.year) " this year" else "",
+            style = Type.title, color = p.text,
+        )
+        VSpace(14.dp)
+        YearGrid(year, y.byDay, y.missed, today, Modifier.fillMaxWidth().height(74.dp)) { day, n ->
+            app.showToast(
+                day.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK)) + when {
+                    n > 0 -> " — $n workout${if (n == 1) "" else "s"}"
+                    day in y.missed -> " — missed"
+                    else -> " — rest day"
+                },
+            )
+        }
+        VSpace(10.dp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            LegendKey(p.accent, "Trained")
+            Spacer(Modifier.width(12.dp))
+            LegendKey(if (p.mono) p.field else p.danger.copy(alpha = 0.5f), "Missed", outline = p.mono)
+            Spacer(Modifier.weight(1f))
+            Text("${y.daysTrained} days", style = Type.label, color = p.textMuted)
+        }
+        VSpace(14.dp)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SmallStat(formatNumber((y.perWeek * 10).roundToInt() / 10.0), "Per week", Modifier.weight(1f))
+            SmallStat("${y.bestWeekStreak}", "Best week streak", Modifier.weight(1f))
+            SmallStat(formatVolume(y.volumeKg, data.settings.unit), "Lifted", Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun LegendKey(colour: Color, label: String, outline: Boolean = false) {
+    val p = LocalPalette.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier
+                .size(9.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(colour)
+                .then(if (outline) Modifier.border(1.dp, p.accent.copy(alpha = 0.45f), RoundedCornerShape(2.dp)) else Modifier),
+        )
+        Spacer(Modifier.width(5.dp))
+        Text(label, style = Type.label, color = p.textFaint)
+    }
+}
+
+@Composable
+private fun YearArrow(icon: ImageVector, enabled: Boolean, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    Box(
+        Modifier.size(30.dp).pressable(if (enabled) onClick else null, scaleDown = 0.85f, haptic = true)
+            .clip(PillShape).background(p.field),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, null, tint = p.text.copy(alpha = if (enabled) 0.8f else 0.2f), modifier = Modifier.size(15.dp))
+    }
+}
+
+@Composable
+private fun SmallStat(value: String, label: String, modifier: Modifier) {
+    val p = LocalPalette.current
+    Column(modifier.clip(RoundedCornerShape(16.dp)).background(p.field).padding(vertical = 12.dp, horizontal = 10.dp)) {
+        Text(value, style = Type.headline, color = p.text, maxLines = 1)
+        VSpace(2.dp)
+        Text(label.uppercase(), style = Type.label, color = p.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

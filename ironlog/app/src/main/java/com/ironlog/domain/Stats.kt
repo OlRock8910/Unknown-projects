@@ -244,3 +244,70 @@ fun niceAxis(minV: Double, maxV: Double, ticks: Int = 4): Triple<Double, Double,
     val end = Math.ceil(hi / step) * step
     return Triple(if (minV >= 0) max(0.0, start) else start, end, step)
 }
+
+// ------------------------------------------------------------------ the year grid
+
+/** A year of training: one square per day, plus the numbers above it. */
+data class YearSummary(
+    val year: Int,
+    /** Sessions on each day that year. Days with none are absent. */
+    val byDay: Map<LocalDate, Int>,
+    /** Days a workout was planned for and nothing was logged. */
+    val missed: Set<LocalDate>,
+    val sessions: Int,
+    val daysTrained: Int,
+    /** Sessions a week, averaged over the weeks actually trained in (0 before the first one). */
+    val perWeek: Double,
+    val volumeKg: Double,
+    /** The longest run of consecutive weeks with a session, within this year. */
+    val bestWeekStreak: Int,
+)
+
+/** Years with a dated session, newest first. This year is always there, so the grid has a home. */
+fun AppData.trainedYears(today: LocalDate): List<Int> =
+    (datedSessions().mapNotNull { it.localDate?.year } + today.year).distinct().sortedDescending()
+
+fun AppData.yearSummary(year: Int, today: LocalDate): YearSummary {
+    // Workouts kept off the chart (abs, forearms…) count for neither a green day nor a red one.
+    val counted = workouts.filter { it.inYearGrid }
+    val ids = counted.map { it.id }.toSet()
+    val worked = datedSessions().filter { s -> s.entries.any { e -> e.sets.any { it.reps > 0 } } }
+    val mine = worked.filter { it.localDate!!.year == year && (it.workoutId == null || it.workoutId in ids) }
+    val byDay = mine.groupingBy { it.localDate!! }.eachCount()
+    // Averaged from the first session ever (so a year you joined half-way through doesn't
+    // read as a lazy one) to today, or to the end of the year once it's over.
+    val first = worked.firstOrNull()?.localDate
+    val from = maxOf(LocalDate.of(year, 1, 1), first ?: LocalDate.of(year, 1, 1))
+    val to = minOf(LocalDate.of(year, 12, 31), today)
+    val weeks = if (first == null || to.isBefore(from)) 0.0 else (ChronoUnit.DAYS.between(from, to) + 1) / 7.0
+    // A day is missed when a workout was planned for that weekday and nothing was logged.
+    // Only from the first session on: before that there was nothing to miss.
+    val planned = counted.flatMap { it.days }.toSet()
+    val missed = HashSet<LocalDate>()
+    if (first != null) {
+        var d = maxOf(from, first)
+        while (!d.isAfter(to)) {
+            if (d.dayOfWeek.value in planned && d !in byDay) missed += d
+            d = d.plusDays(1)
+        }
+    }
+    val weekStarts = byDay.keys.map { it.minusDays((it.dayOfWeek.value - 1).toLong()) }.toSortedSet()
+    var best = 0
+    var run = 0
+    var prev: LocalDate? = null
+    for (w in weekStarts) {
+        run = if (prev != null && ChronoUnit.WEEKS.between(prev, w) == 1L) run + 1 else 1
+        best = max(best, run)
+        prev = w
+    }
+    return YearSummary(
+        year = year,
+        byDay = byDay,
+        missed = missed,
+        sessions = mine.size,
+        daysTrained = byDay.size,
+        perWeek = if (weeks >= 0.5) mine.size / weeks else 0.0,
+        volumeKg = mine.sumOf { s -> s.entries.sumOf { e -> e.sets.filter { it.reps > 0 }.sumOf { it.weightKg * it.reps } } },
+        bestWeekStreak = best,
+    )
+}

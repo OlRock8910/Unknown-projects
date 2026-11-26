@@ -48,15 +48,20 @@ the same key, `app/ironlog-sideload.jks`).
   in steps that suit the kit (2.5 kg barbell and dumbbell, 5 kg machine, or anything
   you set). On machines the app also learns the step from the weights you enter. Add
   or remove sets freely, and skip any exercise. One-arm and one-leg moves get separate
-  **L** and **R** rep counters (switch it on for any exercise with the L·R toggle). Each set has a note button (≡). Once a
+  **L** and **R** rep counters (switch it on for any exercise with the L·R toggle). Each set has a note button (≡). Tick a set off with the
+  circle on the right once you've done it — grey turns green, and you can still change it
+  afterwards. Once a
   set has a note it shows as an orange dot, and the note carries over to next time
   until you delete it.
 - **Motivation**: opening an exercise pops up a challenge such as *"Last week you got
   60kg × 12r. TRY 62.5KG! NO PAIN NO GAIN!"* (there are lots of these). Beat a record
   and you get a PR card with an estimate of how you compare with people your age. The
   estimate comes from published lifting standards, using your age, sex and bodyweight.
-- **Progress**: lifetime sessions, this month, week streak and total lifted, plus a
-  10-week activity chart. Every exercise gets a graph over 1W / 1M / 3M / 6M / 1Y / ALL
+- **Progress**: lifetime sessions, this month, week streak and total lifted, plus a year
+  chart with a square for every day — brighter the more you trained, red for a day you
+  planned to train and didn't, and arrows back through earlier years. Workouts you add
+  on the side (abs, forearms) can be left off it with one switch in the workout editor.
+  There's also a 10-week activity chart. Every exercise gets a graph over 1W / 1M / 3M / 6M / 1Y / ALL
   for heaviest set, estimated 1RM, volume or reps. Touch the graph to read any point.
   You also get *"You've increased 10% since last month"*, how many times you've done
   it, your records, and the full history.

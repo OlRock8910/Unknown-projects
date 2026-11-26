@@ -416,3 +416,61 @@ class PerSideTest {
         assertEquals(d, back)
     }
 }
+
+class YearGridTest {
+    private val today = LocalDate.of(2026, 11, 26) // a Thursday
+    private fun session(id: String, date: String, workoutId: String?) =
+        Session(id, workoutId, date = date, entries = listOf(ExerciseLog("db_bench", listOf(SetEntry(40.0, 8)))))
+
+    private val data = AppData(
+        workouts = listOf(
+            Workout("w_push", "Push", days = listOf(1, 4)),
+            Workout("w_abs", "Abs", days = listOf(1, 3, 5), inYearGrid = false),
+        ),
+        sessions = listOf(
+            session("a", "2026-11-23", "w_push"),  // Monday, trained
+            session("b", "2026-11-23", "w_abs"),   // same day, not counted
+            session("c", "2026-11-25", "w_abs"),   // Wednesday, abs only
+            session("d", "2025-06-02", "w_push"),  // last year
+        ),
+    )
+
+    @Test fun excludedWorkoutsDontColourTheGrid() {
+        val y = data.yearSummary(2026, today)
+        assertEquals(1, y.sessions)
+        assertEquals(1, y.byDay[LocalDate.of(2026, 11, 23)])
+        // Wednesday had only abs, which is off the chart, so it stays blank, not green.
+        assertNull(y.byDay[LocalDate.of(2026, 11, 25)])
+        // Wednesday is an abs day only, so missing it is not a missed day either.
+        assertFalse(LocalDate.of(2026, 11, 25) in y.missed)
+    }
+
+    @Test fun plannedDaysWithNothingLoggedAreMissed() {
+        val y = data.yearSummary(2026, today)
+        assertTrue(LocalDate.of(2026, 11, 26) in y.missed) // today is a Thursday push day
+        assertFalse(LocalDate.of(2026, 11, 23) in y.missed) // trained
+        assertFalse(LocalDate.of(2026, 11, 24) in y.missed) // nothing planned on Tuesday
+        assertTrue(y.missed.all { !it.isAfter(today) }) // the rest of the year isn't missed yet
+    }
+
+    @Test fun eachYearStandsAlone() {
+        assertEquals(listOf(2026, 2025), data.trainedYears(today))
+        assertEquals(1, data.yearSummary(2025, today).sessions)
+        assertEquals(320.0, data.yearSummary(2025, today).volumeKg, 0.001)
+        // Nothing before the first ever session counts as missed.
+        assertTrue(data.yearSummary(2025, today).missed.none { it.isBefore(LocalDate.of(2025, 6, 2)) })
+    }
+
+    @Test fun ticksAreJustAMarkerAndSurviveABackup() {
+        val d = AppData(sessions = listOf(Session("s", date = "2026-11-26", entries = listOf(
+            ExerciseLog("db_bench", listOf(SetEntry(40.0, 8, done = true), SetEntry(40.0, 6))),
+        ))))
+        val back = (BackupCodec.decode(BackupCodec.encode(d, Random(5))) as BackupCodec.Result.Ok).data
+        assertEquals(d, back)
+        val sets = back.sessions[0].entries[0].sets
+        assertTrue(sets[0].done)
+        assertFalse(sets[1].done)
+        // Ticking changes nothing a graph reads.
+        assertEquals(8, sets[0].reps)
+    }
+}
