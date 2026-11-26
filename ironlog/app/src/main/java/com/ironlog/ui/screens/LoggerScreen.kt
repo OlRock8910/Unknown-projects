@@ -94,8 +94,12 @@ import java.util.Locale
 private val SetListSaver = listSaver<SnapshotStateList<SetEntry>, Any>(
     save = { list -> list.flatMap { listOf(it.weightKg, it.reps, it.note ?: "", it.left ?: -1, it.right ?: -1, it.done) } },
     restore = { flat ->
-        flat.chunked(6).map { (w, r, n, l, rr, d) ->
-            SetEntry(w as Double, r as Int, (n as String).ifEmpty { null }, (l as Int).takeIf { it >= 0 }, (rr as Int).takeIf { it >= 0 }, d as Boolean)
+        // Indexed, not destructured: Kotlin only unpacks the first five of a list.
+        flat.chunked(6).map { g ->
+            SetEntry(
+                g[0] as Double, g[1] as Int, (g[2] as String).ifEmpty { null },
+                (g[3] as Int).takeIf { it >= 0 }, (g[4] as Int).takeIf { it >= 0 }, g[5] as Boolean,
+            )
         }.toMutableStateList()
     },
 )
