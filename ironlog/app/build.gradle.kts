@@ -13,8 +13,8 @@ android {
         applicationId = "com.ironlog.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
-        versionName = "1.0.9"
+        versionCode = 11
+        versionName = "1.0.10"
     }
 
     // A fixed key committed with the project, so every build can be installed over the

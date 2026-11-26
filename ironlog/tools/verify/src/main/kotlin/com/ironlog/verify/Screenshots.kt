@@ -170,6 +170,14 @@ fun main() {
     shot("25-logger-sides", gym) { it.push(Screen.WorkoutView("w1")); it.push(Screen.Logger("w1", "db_row")) }
     shot("26-mono-logger-sides", sampleData(ThemeMode.MONO, 0)) { it.push(Screen.WorkoutView("w1")); it.push(Screen.Logger("w1", "db_row")) }
     shot("27-editor-sides", gym, h = 2000) { it.startWorkoutEditor("w1") }
+    shot("32-day-sheet", gym) { app0 ->
+        app0.selectTab(Tab.PROGRESS); app0.push(Screen.YearChart(2026))
+        app0.sheet { com.ironlog.ui.screens.DaySheet(app0, java.time.LocalDate.of(2026, 10, 12), false) }
+    }
+    shot("33-day-sheet-missed", gym) { app0 ->
+        app0.selectTab(Tab.PROGRESS); app0.push(Screen.YearChart(2026))
+        app0.sheet { com.ironlog.ui.screens.DaySheet(app0, java.time.LocalDate.of(2026, 1, 5), true) }
+    }
     shot("28-progress-year", gym) { it.selectTab(Tab.PROGRESS) }
     shot("29-year-full", gym) { it.selectTab(Tab.PROGRESS); it.push(Screen.YearChart(2026)) }
     shot("30-mono-year-full", sampleData(ThemeMode.MONO, 0)) { it.selectTab(Tab.PROGRESS); it.push(Screen.YearChart(2026)) }

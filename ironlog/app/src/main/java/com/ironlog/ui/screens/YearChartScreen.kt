@@ -33,6 +33,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ironlog.domain.formatNumber
+import com.ironlog.domain.formatSet
+import com.ironlog.domain.exercise
 import com.ironlog.domain.formatVolume
 import com.ironlog.domain.trainedYears
 import com.ironlog.domain.yearSummary
@@ -141,49 +143,74 @@ private fun Tally(colour: Color, value: String, label: String, modifier: Modifie
     }
 }
 
-/**
- * Tapping a square goes to that day: straight into the session, or a list to pick from
- * when you trained more than once. A blank day just says what it was.
- */
+/** Tapping a square opens the day: what you did, exercise by exercise. */
 fun openGridDay(app: AppState, day: java.time.LocalDate, missed: Boolean) {
-    val list = app.current.sessions
-        .filter { it.date == day.toString() && it.entries.isNotEmpty() }
-        .sortedBy { it.startedAt }
-    when {
-        list.size == 1 -> app.push(com.ironlog.ui.Screen.SessionView(list.first().id))
-        list.isNotEmpty() -> app.sheet { DaySheet(app, day, list) }
-        else -> app.showToast(
-            day.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK)) +
-                if (missed) " — missed" else " — rest day",
-        )
-    }
+    app.sheet { DaySheet(app, day, missed) }
 }
 
 @Composable
-private fun DaySheet(app: AppState, day: java.time.LocalDate, sessions: List<com.ironlog.domain.Session>) {
+fun DaySheet(app: AppState, day: java.time.LocalDate, missed: Boolean) {
     val p = LocalPalette.current
     val data by app.data.collectAsState()
+    val sessions = data.sessions.filter { it.date == day.toString() && it.entries.isNotEmpty() }.sortedBy { it.startedAt }
+    val unit = data.settings.unit
     Text(day.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.UK)), style = Type.title, color = p.text)
     VSpace(4.dp)
-    Text("${sessions.size} workouts that day", style = Type.bodySmall, color = p.textMuted)
+    val sets = sessions.sumOf { s -> s.entries.sumOf { e -> e.sets.count { it.reps > 0 } } }
+    val volume = sessions.sumOf { s -> s.entries.sumOf { e -> e.sets.sumOf { it.weightKg * it.reps } } }
+    Text(
+        when {
+            sessions.isNotEmpty() -> "$sets sets · " + formatVolume(volume, unit)
+            missed -> "Nothing logged"
+            else -> "Rest day"
+        },
+        style = Type.bodySmall, color = if (sessions.isEmpty() && missed) gridRed(p.isDark) else p.textMuted,
+    )
     VSpace(14.dp)
     sessions.forEach { s ->
-        val sets = s.entries.sumOf { e -> e.sets.count { it.reps > 0 } }
-        val volume = s.entries.sumOf { e -> e.sets.sumOf { it.weightKg * it.reps } }
         GlassCard(
-            Modifier.fillMaxWidth().padding(bottom = 8.dp),
+            Modifier.fillMaxWidth().padding(bottom = 10.dp),
             onClick = { app.closeOverlay(); app.push(com.ironlog.ui.Screen.SessionView(s.id)) },
             padding = PaddingValues(14.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("${s.workoutName} ${s.workoutEmoji}".trim(), style = Type.headline, color = p.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("${s.workoutName} ${s.workoutEmoji}".trim(), style = Type.headline, color = p.text, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Icon(IronIcons.ChevronRight, null, tint = p.textFaint, modifier = Modifier.size(18.dp))
+            }
+            s.entries.forEach { e ->
+                val done = e.sets.filter { it.reps > 0 }
+                if (done.isEmpty()) return@forEach
+                val info = data.exercise(e.exerciseId)
+                val top = done.maxWithOrNull(compareBy({ it.weightKg }, { it.reps }))
+                VSpace(8.dp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("${done.size}×", style = Type.label, color = p.accent, modifier = Modifier.width(26.dp))
+                    Text(info.name, style = Type.body, color = p.text, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (top != null) {
+                        Spacer(Modifier.width(8.dp))
+                        Text(formatSet(top, unit, info.equipment), style = Type.bodySmall, color = p.textMuted, maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+    if (sessions.isEmpty()) {
+        // Nothing logged: say what was on the plan for that weekday, if anything.
+        val planned = data.workouts.filter { day.dayOfWeek.value in it.days }
+        if (planned.isEmpty()) {
+            Text("No workout was planned for this day.", style = Type.bodySmall, color = p.textMuted)
+        } else {
+            planned.forEach { w ->
+                Row(
+                    Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(16.dp)).background(p.field).padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("${w.name} ${w.emoji}".trim(), style = Type.body, color = p.textMuted, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        "${s.entries.size} exercises · $sets sets · " + formatVolume(volume, data.settings.unit),
-                        style = Type.bodySmall, color = p.textMuted,
+                        if (w.inYearGrid) "MISSED" else "NOT ON CHART",
+                        style = Type.label, color = if (w.inYearGrid) gridRed(p.isDark) else p.textFaint,
                     )
                 }
-                Icon(IronIcons.ChevronRight, null, tint = p.textFaint, modifier = Modifier.size(20.dp))
             }
         }
     }
